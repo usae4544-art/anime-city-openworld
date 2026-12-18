@@ -18,7 +18,7 @@ jobs:
       - name: Install archive tools and Blender runtime deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y unrar p7zip-full libxrender1 libxi6 libxxf86vm1 libxfixes3 libxkbcommon0 libsm6 libgl1
+          sudo apt-get install -y unrar p7zip-full assimp-utils libxrender1 libxi6 libxxf86vm1 libxfixes3 libxkbcommon0 libsm6 libgl1
 
       - name: Cache Blender 5.0.1
         id: cache-blender
@@ -103,19 +103,25 @@ jobs:
             fi
           }
 
-          # 2. All 7 Anime/Stylized Hero Characters (.blend)
-          convert_one /tmp/raw_assets/Boy2.blend                 "$OUT/hero_boy2.glb"            hero 13000 512
-          convert_one /tmp/raw_assets/FantasyGirl.blend          "$OUT/hero_fantasy_girl.glb"    hero 13000 512
-          convert_one /tmp/raw_assets/FuturisticGirl.blend       "$OUT/hero_futuristic_girl.glb" hero 13000 512
-          convert_one /tmp/raw_assets/GoldenDressGirl.blend      "$OUT/hero_golden_dress.glb"    hero 13000 512
-          convert_one /tmp/raw_assets/GothicDressGirl.blend      "$OUT/hero_gothic_dress.glb"    hero 13000 512
-          convert_one /tmp/raw_assets/RedTechwearGirl.blend      "$OUT/hero_red_techwear.glb"    hero 13000 512
-          convert_one /tmp/raw_assets/WhiteWeddingDressGirl.blend "$OUT/hero_white_wedding.glb" hero 13000 512
+          rm -f "$OUT/prop_extra_fbx.glb"
 
-          # 3. Vehicles (.blend & .fbx)
+          # 2. All 7 Anime/Stylized Hero Characters (.blend)
+          convert_one /tmp/raw_assets/Boy2.blend                 "$OUT/hero_boy2.glb"            hero 12000 512
+          convert_one /tmp/raw_assets/FantasyGirl.blend          "$OUT/hero_fantasy_girl.glb"    hero 12000 512
+          convert_one /tmp/raw_assets/FuturisticGirl.blend       "$OUT/hero_futuristic_girl.glb" hero 12000 512
+          convert_one /tmp/raw_assets/GoldenDressGirl.blend      "$OUT/hero_golden_dress.glb"    hero 12000 512
+          convert_one /tmp/raw_assets/GothicDressGirl.blend      "$OUT/hero_gothic_dress.glb"    hero 12000 512
+          convert_one /tmp/raw_assets/RedTechwearGirl.blend      "$OUT/hero_red_techwear.glb"    hero 12000 512
+          convert_one /tmp/raw_assets/WhiteWeddingDressGirl.blend "$OUT/hero_white_wedding.glb" hero 12000 512
+
+          # 3. Vehicles (.blend & .fbx & EE-9 Cascavel Tank!)
           CORV=$(find /tmp/work/corvette -iname '*.blend' | head -n 1)
-          convert_one "$CORV"                                    "$OUT/car_corvette_c7.glb"      vehicle 16000 512
-          convert_one /tmp/raw_assets/r8.fbx                     "$OUT/car_audi_r8.glb"          vehicle 15000 512
+          convert_one "$CORV"                                    "$OUT/car_corvette_c7.glb"      vehicle 12000 512
+          # r8.fbx is ASCII FBX -> convert via assimp first so Blender 5.0 imports cleanly
+          assimp export /tmp/raw_assets/r8.fbx /tmp/work/r8_conv.obj || true
+          convert_one /tmp/work/r8_conv.obj                      "$OUT/car_audi_r8.glb"          vehicle 12000 512
+          EXTRAF=$(find /tmp/work/extrabx -iname '*.fbx' | head -n 1)
+          convert_one "$EXTRAF"                                  "$OUT/car_tank_cascavel.glb"    vehicle 10000 256 /tmp/work/extrabx
 
           # 4. Weapons (.blend & .fbx)
           convert_one /tmp/raw_assets/AK-74_pack.fbx             "$OUT/wpn_ak74.glb"             weapon 7500 512
@@ -123,19 +129,17 @@ jobs:
 
           # 5. City Skyline & Foliage
           SFCITY=$(find /tmp/work/sfcity -iname '*.blend' | head -n 1)
-          convert_one "$SFCITY"                                  "$OUT/city_sf.glb"              city 32000 512
+          convert_one "$SFCITY"                                  "$OUT/city_sf.glb"              city 22000 512
           TREEB=$(find /tmp/work/tree -iname '*.blend' | head -n 1)
-          convert_one "$TREEB"                                   "$OUT/env_fir_tree.glb"         foliage 9000 512 /tmp/work/tree
-          GRASSF=$(find /tmp/work/grass -iname 'gras-long.fbx' | head -n 1)
+          convert_one "$TREEB"                                   "$OUT/env_fir_tree.glb"         foliage 8500 256 /tmp/work/tree
+          GRASSF=$(find /tmp/work/grass -iname 'gras-long.obj' | head -n 1)
           convert_one "$GRASSF"                                  "$OUT/env_grass.glb"            foliage 3500 256 /tmp/work/grass
 
           # 6. Props & Street Lights
-          convert_one /tmp/raw_assets/Light+Pack.blend           "$OUT/prop_light_pack.glb"      prop 7000 256
+          convert_one /tmp/raw_assets/Light+Pack.blend           "$OUT/prop_light_pack.glb"      lightpack 6000 256
           convert_one /tmp/raw_assets/fone+blend.blend           "$OUT/prop_phone.glb"           prop 5000 256
           LAPTOPF=$(find /tmp/work/laptop -iname '*.fbx' | head -n 1)
           convert_one "$LAPTOPF"                                 "$OUT/prop_laptop.glb"          prop 5000 512 /tmp/work/laptop
-          EXTRAF=$(find /tmp/work/extrabx -iname '*.fbx' | head -n 1)
-          convert_one "$EXTRAF"                                  "$OUT/prop_extra_fbx.glb"       prop 7000 256 /tmp/work/extrabx
 
           echo "=== Generated GLB Asset Sizes ==="
           ls -lh "$OUT"
@@ -151,7 +155,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add public/assets/blender/*.glb
+          git add -A public/assets/blender/
           if git diff --cached --quiet; then
             echo "No GLB changes to commit."
             exit 0
