@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0284c7" />
+  <title>Anime City Open World 3D</title>
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <canvas id="worldCanvas"></canvas>
+  <div id="modelLoadPill" class="load-pill hidden">⏳ Auto-Rigging 3D Hero...</div>
+
+  <!-- BOTTOM-DOCKED SHOWCASE LOBBY -->
+  <section id="lobbyOverlay" class="lobby-overlay">
+    <div class="lobby-top-bar">
+      <div class="top-brand">🏙️ ANIME OPEN WORLD 3D</div>
+      <div class="top-right-badges">
+        <span class="coins-pill">🪙 <strong id="lobbyCoins">150</strong></span>
+        <span class="online-dot-pill" id="lobbyOnlineBadge">🟡 Ready</span>
+        <button type="button" class="mini-pill" id="btnMuteLobby">🔊</button>
+      </div>
+    </div>
+
+    <div class="lobby-dock">
+      <div class="row-head">
+        <input type="text" id="inpPlayerName" class="name-inp" maxlength="14" placeholder="Your Name" />
+        <div class="light-pills">
+          <button type="button" class="l-pill active" data-lmode="day">☀️ Day</button>
+          <button type="button" class="l-pill" data-lmode="sunset">🌆 Sunset</button>
+          <button type="button" class="l-pill" data-lmode="night">🌃 Night</button>
+        </div>
+      </div>
+
+      <div class="sec-lbl">CHOOSE AUTO-RIGGED 3D CHARACTER (13 HEROES)</div>
+      <div class="hero-cards-grid" id="heroCardsGrid"></div>
+
+      <div class="launch-grid">
+        <button type="button" class="launch-btn solo" id="btnStartSolo">👤 SOLO CITY</button>
+        <button type="button" class="launch-btn online" id="btnStartPublic">🌐 PUBLIC ONLINE</button>
+        <button type="button" class="launch-btn room" id="btnOpenRoomModal">🔗 FRIEND ROOM</button>
+      </div>
+
+      <div class="tips-bar">
+        <span>🚘 Sedan, 🛡️ Tank &amp; 🏎️ Supercar</span>
+        <span>🔫 Glock-17 &amp; 💥 AK-47 • ☀️/🌃 Lights</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- IN-GAME OPEN WORLD HUD -->
+  <section id="gameHud" class="game-hud hidden">
+    <div class="hud-top">
+      <div class="hud-col-left">
+        <div class="hud-row">
+          <div class="hp-bar-wrap">
+            <div class="hp-fill" id="hudHpFill"></div>
+            <span class="hp-txt" id="hudHpTxt">❤️ 120</span>
+          </div>
+          <span class="hud-pill gold">🪙 <strong id="hudCoins">150</strong></span>
+          <span class="hud-pill" id="hudOnlineCount">👤 Solo</span>
+        </div>
+        <div class="hud-row">
+          <span class="mission-pill" id="hudMissionTxt">🎯 Mission</span>
+          <span class="speed-pill hidden" id="hudVehSpeed">🚘 0 km/h</span>
+        </div>
+      </div>
+
+      <div class="hud-col-right">
+        <canvas id="radarCanvas" width="88" height="88" class="radar-canvas"></canvas>
+        <div class="hud-quick-btns">
+          <button type="button" class="hud-mini-btn" id="btnCycleLight">☀️ Day</button>
+          <button type="button" class="hud-mini-btn hidden" id="btnHudInvite">🔗</button>
+          <button type="button" class="hud-mini-btn hidden" id="btnHudChat">💬</button>
+          <button type="button" class="hud-mini-btn" id="btnMuteHud">🔊</button>
+          <button type="button" class="hud-mini-btn" id="btnHudHome">🏠</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="worldToast" class="world-toast">Welcome to Anime City!</div>
+
+    <div class="hud-bottom">
+      <div id="joyZone" class="joy-zone">
+        <div class="joy-base"></div>
+        <div id="joyKnob" class="joy-knob"></div>
+      </div>
+
+      <div class="action-cluster">
+        <div class="action-sub-row">
+          <button type="button" class="act-pill hidden" id="btnDriveToggle">🚗 DRIVE</button>
+          <button type="button" class="act-pill cyan" id="btnCycleWeapon">🔫 Glock</button>
+          <button type="button" class="act-pill green" id="btnJumpAction">🦘 JUMP</button>
+        </div>
+        <button type="button" class="fire-big-btn" id="btnFireAction">🔥 SHOOT</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- FRIEND ONLINE ROOM MODAL -->
+  <div id="modalOnlineRoom" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>🌐 Play Online With Friends</h2>
+        <button type="button" class="close-btn" id="btnCloseOnlineRoom">✕</button>
+      </div>
+      <div id="roomInviteBox" class="invite-box hidden">
+        <div class="inv-code" id="roomCodeDisplay">123 456</div>
+        <div class="inv-url" id="roomInviteUrl"></div>
+        <div class="inv-btns">
+          <button type="button" class="inv-btn gold" id="btnShareRoomLink">📤 Share Link</button>
+          <button type="button" class="inv-btn" id="btnCopyRoomLink">🔗 Copy</button>
+        </div>
+      </div>
+      <button type="button" class="inv-btn gold full" id="btnCreatePrivateRoom">✨ CREATE NEW ROOM &amp; LINK</button>
+      <div class="join-sep">— OR JOIN FRIEND CODE —</div>
+      <div class="join-row">
+        <input type="tel" id="inpJoinRoomCode" maxlength="6" placeholder="492817" />
+        <button type="button" class="inv-btn cyan" id="btnJoinPrivateRoom">JOIN</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIVE WORLD CHAT MODAL -->
+  <div id="modalWorldChat" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>💬 City Chat</h2>
+        <button type="button" class="close-btn" id="btnCloseChat">✕</button>
+      </div>
+      <div class="chat-log" id="worldChatMessages"></div>
+      <div class="join-row">
+        <input type="text" id="inpWorldChat" maxlength="100" placeholder="Message likhein..." />
+        <button type="button" class="inv-btn gold" id="btnSendWorldChat">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
