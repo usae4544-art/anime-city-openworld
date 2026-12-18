@@ -42,7 +42,7 @@ jobs:
         run: |
           mkdir -p /tmp/raw_assets /tmp/work
           gh release download blend-sources-v1 --repo "${{ github.repository }}" --dir /tmp/raw_assets
-          for base in RedTechwearGirl.blend WhiteWeddingDressGirl.blend SanFrancisco_City.Blend.zip Corvette_C7_BLEND.rar Douglas_Fir_Tree.zip; do
+          for base in RedTechwearGirl.blend WhiteWeddingDressGirl.blend SanFrancisco_City_slim.zip Corvette_C7_BLEND.rar Douglas_Fir_Tree_slim.zip; do
             if ls /tmp/raw_assets/"$base".part_* >/dev/null 2>&1; then
               echo "Reassembling chunked asset: $base"
               cat /tmp/raw_assets/"$base".part_* > /tmp/raw_assets/"$base"
@@ -59,8 +59,16 @@ jobs:
 
           # 1. Extract .rar and .zip packs
           unrar x -o+ -y /tmp/raw_assets/Corvette_C7_BLEND.rar /tmp/work/corvette/
-          unzip -oq /tmp/raw_assets/SanFrancisco_City.Blend.zip -d /tmp/work/sfcity/
-          unzip -oq /tmp/raw_assets/Douglas_Fir_Tree.zip -d /tmp/work/tree/
+          if [ -f /tmp/raw_assets/SanFrancisco_City_slim.zip ]; then
+            unzip -oq /tmp/raw_assets/SanFrancisco_City_slim.zip -d /tmp/work/sfcity/
+          else
+            unzip -oq /tmp/raw_assets/SanFrancisco_City.Blend.zip -d /tmp/work/sfcity/
+          fi
+          if [ -f /tmp/raw_assets/Douglas_Fir_Tree_slim.zip ]; then
+            unzip -oq /tmp/raw_assets/Douglas_Fir_Tree_slim.zip -d /tmp/work/tree/
+          else
+            unzip -oq /tmp/raw_assets/Douglas_Fir_Tree.zip -d /tmp/work/tree/
+          fi
           if [ -f "/tmp/work/tree/Bark Texture.zip" ]; then
             unzip -oq "/tmp/work/tree/Bark Texture.zip" -d /tmp/work/tree/
           fi
