@@ -273,12 +273,14 @@ def convert_and_clean_scene(kind, in_path):
             remove_object_safely(obj)
 
     meshes = [o for o in bpy.data.objects if o.type == "MESH"]
-    # Remove flat studio backdrop Plane meshes in hero/prop scenes
+    # Remove flat studio backdrop Plane meshes in hero/prop scenes (including vertical backdrops)
     if kind in ("hero", "prop") and len(meshes) >= 2:
         for obj in list(meshes):
             _, _, sz = compute_bounds([obj])
             low = obj.name.lower()
-            is_plane_like = (low == "plane" or "backdrop" in low or "studio" in low) and sz.z < max(sz.x, sz.y) * 0.25
+            thin_dim = min(sz.x, sz.y, sz.z)
+            wide_dim = max(sz.x, sz.y, sz.z, 1e-4)
+            is_plane_like = (low == "plane" or "backdrop" in low or "studio" in low) and thin_dim < wide_dim * 0.12
             is_huge_floor = max(sz.x, sz.y) > 3.5 and sz.z < max(sz.x, sz.y) * 0.15
             if is_plane_like or is_huge_floor:
                 print(f"[info] Dropped studio floor/backdrop mesh: {obj.name} ({sz.x:.2f}x{sz.y:.2f}x{sz.z:.2f})")
@@ -293,13 +295,19 @@ def convert_and_clean_scene(kind, in_path):
     if kind == "lightpack":
         select_lightpack_cluster()
 
-    # Weld split vertices on city/foliage before decimate so coplanar & collapse decimate freely
+    # Weld split vertices on city/foliage before decimate; strip unused UVs on city so walls merge cleanly
     if kind in ("city", "foliage"):
-        for obj in [o for o in bpy.data.objects if o.type == "MESH"]:
+        city_meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+        _, _, csz = compute_bounds(city_meshes) if city_meshes else (None, None, Vector((1, 1, 1)))
+        weld_dist = max(csz.x, csz.y, 1.0) * 0.0018 if kind == "city" else 0.002
+        for obj in city_meshes:
             try:
+                if kind == "city":
+                    while len(obj.data.uv_layers) > 0:
+                        obj.data.uv_layers.remove(obj.data.uv_layers[0])
                 bm = bmesh.new()
                 bm.from_mesh(obj.data)
-                bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.002)
+                bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=weld_dist)
                 bm.to_mesh(obj.data)
                 bm.free()
                 obj.data.update()
@@ -332,12 +340,13 @@ def decimate_scene(max_tris, kind):
     # For city buildings, planar dissolve removes flat subdivided quad walls cleanly first
     if kind == "city":
         for obj in meshes:
-            if len(obj.data.polygons) < 60:
+            if len(obj.data.polygons) < 40:
                 continue
             try:
                 mod = obj.modifiers.new(name="PlanarDissolve", type="DECIMATE")
                 mod.decimate_type = "DISSOLVE"
-                mod.angle_limit = math.radians(6.0)
+                mod.angle_limit = math.radians(10.0)
+                mod.use_dissolve_boundaries = True
                 bpy.ops.object.select_all(action="DESELECT")
                 obj.select_set(True)
                 bpy.context.view_layer.objects.active = obj
@@ -401,6 +410,38 @@ def normalize_world_bounds(kind, in_path):
         bpy.context.view_layer.objects.active = meshes[0]
         bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
         min_v, max_v, size = compute_bounds(meshes)
+
+    if kind == "hero" and size.y > size.x * 1.35:
+        # Rotate hero so left-right arms span X and front toes face -Y (glTF +Z forward)
+        pivot_center = Vector(((min_v.x + max_v.x) * 0.5, (min_v.y + max_v.y) * 0.5, min_v.z))
+        bpy.ops.object.select_all(action="DESELECT")
+        for obj in meshes:
+            offset = obj.location - pivot_center
+            obj.location = Vector((offset.y, -offset.x, offset.z)) + pivot_center
+            obj.rotation_euler.z -= math.pi * 0.5
+            obj.select_set(True)
+        bpy.context.view_layer.objects.active = meshes[0]
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+        min_v, max_v, size = compute_bounds(meshes)
+        # Verify toes point toward -Y (glTF +Z); flip 180° around Z if backwards
+        foot_ys = []
+        foot_cut = min_v.z + 0.12 * size.z
+        for obj in meshes:
+            mw = obj.matrix_world
+            for v in obj.data.vertices:
+                wc = mw @ v.co
+                if wc.z <= foot_cut:
+                    foot_ys.append(wc.y - (min_v.y + max_v.y) * 0.5)
+        if foot_ys and (sum(foot_ys) / len(foot_ys)) > 0.008:
+            bpy.ops.object.select_all(action="DESELECT")
+            for obj in meshes:
+                offset = obj.location - pivot_center
+                obj.location = Vector((-offset.x, -offset.y, offset.z)) + pivot_center
+                obj.rotation_euler.z += math.pi
+                obj.select_set(True)
+            bpy.context.view_layer.objects.active = meshes[0]
+            bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+            min_v, max_v, size = compute_bounds(meshes)
 
     center_xy = Vector(((min_v.x + max_v.x) * 0.5, (min_v.y + max_v.y) * 0.5, min_v.z))
     if kind == "weapon":

@@ -2,6 +2,11 @@ name: Convert Blender 3D Assets to Mobile GLB
 
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "all or fast_fix (heroes + city_sf + phone only)"
+        default: "all"
+        required: false
 
 permissions:
   contents: write
@@ -103,6 +108,7 @@ jobs:
             fi
           }
 
+          MODE="${{ github.event.inputs.mode || 'all' }}"
           rm -f "$OUT/prop_extra_fbx.glb"
 
           # 2. All 7 Anime/Stylized Hero Characters (.blend)
@@ -114,32 +120,34 @@ jobs:
           convert_one /tmp/raw_assets/RedTechwearGirl.blend      "$OUT/hero_red_techwear.glb"    hero 12000 512
           convert_one /tmp/raw_assets/WhiteWeddingDressGirl.blend "$OUT/hero_white_wedding.glb" hero 12000 512
 
-          # 3. Vehicles (.blend & .fbx & EE-9 Cascavel Tank!)
-          CORV=$(find /tmp/work/corvette -iname '*.blend' | head -n 1)
-          convert_one "$CORV"                                    "$OUT/car_corvette_c7.glb"      vehicle 12000 512
-          # r8.fbx is ASCII FBX -> convert via assimp first so Blender 5.0 imports cleanly
-          assimp export /tmp/raw_assets/r8.fbx /tmp/work/r8_conv.obj || true
-          convert_one /tmp/work/r8_conv.obj                      "$OUT/car_audi_r8.glb"          vehicle 12000 512
-          EXTRAF=$(find /tmp/work/extrabx -iname '*.fbx' | head -n 1)
-          convert_one "$EXTRAF"                                  "$OUT/car_tank_cascavel.glb"    vehicle 10000 256 /tmp/work/extrabx
+          # 3 & 4. Vehicles + Weapons (skip in fast_fix mode)
+          if [ "$MODE" = "all" ]; then
+            CORV=$(find /tmp/work/corvette -iname '*.blend' | head -n 1)
+            convert_one "$CORV"                                    "$OUT/car_corvette_c7.glb"      vehicle 12000 512
+            assimp export /tmp/raw_assets/r8.fbx /tmp/work/r8_conv.obj || true
+            convert_one /tmp/work/r8_conv.obj                      "$OUT/car_audi_r8.glb"          vehicle 12000 512
+            EXTRAF=$(find /tmp/work/extrabx -iname '*.fbx' | head -n 1)
+            convert_one "$EXTRAF"                                  "$OUT/car_tank_cascavel.glb"    vehicle 10000 256 /tmp/work/extrabx
 
-          # 4. Weapons (.blend & .fbx)
-          convert_one /tmp/raw_assets/AK-74_pack.fbx             "$OUT/wpn_ak74.glb"             weapon 7500 512
-          convert_one /tmp/raw_assets/MP+40.blend                "$OUT/wpn_mp40.glb"             weapon 7500 512
+            convert_one /tmp/raw_assets/AK-74_pack.fbx             "$OUT/wpn_ak74.glb"             weapon 7500 512
+            convert_one /tmp/raw_assets/MP+40.blend                "$OUT/wpn_mp40.glb"             weapon 7500 512
+          fi
 
           # 5. City Skyline & Foliage
           SFCITY=$(find /tmp/work/sfcity -iname '*.blend' | head -n 1)
           convert_one "$SFCITY"                                  "$OUT/city_sf.glb"              city 22000 512
-          TREEB=$(find /tmp/work/tree -iname '*.blend' | head -n 1)
-          convert_one "$TREEB"                                   "$OUT/env_fir_tree.glb"         foliage 8500 256 /tmp/work/tree
-          GRASSF=$(find /tmp/work/grass -iname 'gras-long.obj' | head -n 1)
-          convert_one "$GRASSF"                                  "$OUT/env_grass.glb"            foliage 3500 256 /tmp/work/grass
+          if [ "$MODE" = "all" ]; then
+            TREEB=$(find /tmp/work/tree -iname '*.blend' | head -n 1)
+            convert_one "$TREEB"                                   "$OUT/env_fir_tree.glb"         foliage 8500 256 /tmp/work/tree
+            GRASSF=$(find /tmp/work/grass -iname 'gras-long.obj' | head -n 1)
+            convert_one "$GRASSF"                                  "$OUT/env_grass.glb"            foliage 3500 256 /tmp/work/grass
+            convert_one /tmp/raw_assets/Light+Pack.blend           "$OUT/prop_light_pack.glb"      lightpack 6000 256
+            LAPTOPF=$(find /tmp/work/laptop -iname '*.fbx' | head -n 1)
+            convert_one "$LAPTOPF"                                 "$OUT/prop_laptop.glb"          prop 5000 512 /tmp/work/laptop
+          fi
 
-          # 6. Props & Street Lights
-          convert_one /tmp/raw_assets/Light+Pack.blend           "$OUT/prop_light_pack.glb"      lightpack 6000 256
+          # 6. Headphones / Phone
           convert_one /tmp/raw_assets/fone+blend.blend           "$OUT/prop_phone.glb"           prop 5000 256
-          LAPTOPF=$(find /tmp/work/laptop -iname '*.fbx' | head -n 1)
-          convert_one "$LAPTOPF"                                 "$OUT/prop_laptop.glb"          prop 5000 512 /tmp/work/laptop
 
           echo "=== Generated GLB Asset Sizes ==="
           ls -lh "$OUT"
