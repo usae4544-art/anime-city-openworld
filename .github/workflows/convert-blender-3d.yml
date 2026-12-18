@@ -42,6 +42,13 @@ jobs:
         run: |
           mkdir -p /tmp/raw_assets /tmp/work
           gh release download blend-sources-v1 --repo "${{ github.repository }}" --dir /tmp/raw_assets
+          for base in RedTechwearGirl.blend WhiteWeddingDressGirl.blend SanFrancisco_City.Blend.zip Corvette_C7_BLEND.rar Douglas_Fir_Tree.zip; do
+            if ls /tmp/raw_assets/"$base".part_* >/dev/null 2>&1; then
+              echo "Reassembling chunked asset: $base"
+              cat /tmp/raw_assets/"$base".part_* > /tmp/raw_assets/"$base"
+              rm -f /tmp/raw_assets/"$base".part_*
+            fi
+          done
           ls -lh /tmp/raw_assets
 
       - name: Extract archives & convert ALL assets via Blender 5.0.1
