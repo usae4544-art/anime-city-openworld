@@ -1,0 +1,146 @@
+name: Convert Blender 3D Assets to Mobile GLB
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  blender-export:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install archive tools and Blender runtime deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unrar p7zip-full libxrender1 libxi6 libxxf86vm1 libxfixes3 libxkbcommon0 libsm6 libgl1
+
+      - name: Cache Blender 5.0.1
+        id: cache-blender
+        uses: actions/cache@v4
+        with:
+          path: ~/blender-5.0.1
+          key: blender-5.0.1-linux-x64-v1
+
+      - name: Download Blender 5.0.1 if not cached
+        if: steps.cache-blender.outputs.cache-hit != 'true'
+        run: |
+          curl -fSL "https://download.blender.org/release/Blender5.0/blender-5.0.1-linux-x64.tar.xz" -o /tmp/blender.tar.xz
+          mkdir -p ~/blender-5.0.1
+          tar -xf /tmp/blender.tar.xz --strip-components=1 -C ~/blender-5.0.1
+          rm -f /tmp/blender.tar.xz
+          ~/blender-5.0.1/blender --version
+
+      - name: Download raw asset packs from blend-sources-v1 release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/raw_assets /tmp/work
+          gh release download blend-sources-v1 --repo "${{ github.repository }}" --dir /tmp/raw_assets
+          ls -lh /tmp/raw_assets
+
+      - name: Extract archives & convert ALL assets via Blender 5.0.1
+        run: |
+          BLENDER=~/blender-5.0.1/blender
+          OUT=public/assets/blender
+          mkdir -p "$OUT" /tmp/work/corvette /tmp/work/sfcity /tmp/work/tree /tmp/work/grass /tmp/work/laptop /tmp/work/extrabx
+
+          # 1. Extract .rar and .zip packs
+          unrar x -o+ -y /tmp/raw_assets/Corvette_C7_BLEND.rar /tmp/work/corvette/
+          unzip -oq /tmp/raw_assets/SanFrancisco_City.Blend.zip -d /tmp/work/sfcity/
+          unzip -oq /tmp/raw_assets/Douglas_Fir_Tree.zip -d /tmp/work/tree/
+          if [ -f "/tmp/work/tree/Bark Texture.zip" ]; then
+            unzip -oq "/tmp/work/tree/Bark Texture.zip" -d /tmp/work/tree/
+          fi
+          unzip -oq /tmp/raw_assets/grass-and-grass-dry.zip -d /tmp/work/grass/
+          unrar x -o+ -y /tmp/raw_assets/Dell_Laptop_FBX.rar /tmp/work/laptop/
+          unrar x -o+ -y /tmp/raw_assets/fbx.rar /tmp/work/extrabx/
+
+          FAILS=""
+          convert_one() {
+            local IN="$1"
+            local OUTFILE="$2"
+            local KIND="$3"
+            local TRIS="$4"
+            local TEX="$5"
+            local TEXDIR="${6:-}"
+            if [ -z "$IN" ] || [ ! -f "$IN" ]; then
+              echo "[WARN] Missing source file for $OUTFILE"
+              FAILS="$FAILS $OUTFILE"
+              return 0
+            fi
+            echo "=== Converting $(basename "$IN") -> $OUTFILE ==="
+            if [ -n "$TEXDIR" ]; then
+              if ! "$BLENDER" -b --factory-startup --python scripts/blender_export_glb.py -- --input "$IN" --out "$OUTFILE" --kind "$KIND" --max-tris "$TRIS" --max-tex "$TEX" --tex-dir "$TEXDIR"; then
+                echo "[WARN] Conversion failed for $IN"
+                FAILS="$FAILS $OUTFILE"
+              fi
+            else
+              if ! "$BLENDER" -b --factory-startup --python scripts/blender_export_glb.py -- --input "$IN" --out "$OUTFILE" --kind "$KIND" --max-tris "$TRIS" --max-tex "$TEX"; then
+                echo "[WARN] Conversion failed for $IN"
+                FAILS="$FAILS $OUTFILE"
+              fi
+            fi
+          }
+
+          # 2. All 7 Anime/Stylized Hero Characters (.blend)
+          convert_one /tmp/raw_assets/Boy2.blend                 "$OUT/hero_boy2.glb"            hero 13000 512
+          convert_one /tmp/raw_assets/FantasyGirl.blend          "$OUT/hero_fantasy_girl.glb"    hero 13000 512
+          convert_one /tmp/raw_assets/FuturisticGirl.blend       "$OUT/hero_futuristic_girl.glb" hero 13000 512
+          convert_one /tmp/raw_assets/GoldenDressGirl.blend      "$OUT/hero_golden_dress.glb"    hero 13000 512
+          convert_one /tmp/raw_assets/GothicDressGirl.blend      "$OUT/hero_gothic_dress.glb"    hero 13000 512
+          convert_one /tmp/raw_assets/RedTechwearGirl.blend      "$OUT/hero_red_techwear.glb"    hero 13000 512
+          convert_one /tmp/raw_assets/WhiteWeddingDressGirl.blend "$OUT/hero_white_wedding.glb" hero 13000 512
+
+          # 3. Vehicles (.blend & .fbx)
+          CORV=$(find /tmp/work/corvette -iname '*.blend' | head -n 1)
+          convert_one "$CORV"                                    "$OUT/car_corvette_c7.glb"      vehicle 16000 512
+          convert_one /tmp/raw_assets/r8.fbx                     "$OUT/car_audi_r8.glb"          vehicle 15000 512
+
+          # 4. Weapons (.blend & .fbx)
+          convert_one /tmp/raw_assets/AK-74_pack.fbx             "$OUT/wpn_ak74.glb"             weapon 7500 512
+          convert_one /tmp/raw_assets/MP+40.blend                "$OUT/wpn_mp40.glb"             weapon 7500 512
+
+          # 5. City Skyline & Foliage
+          SFCITY=$(find /tmp/work/sfcity -iname '*.blend' | head -n 1)
+          convert_one "$SFCITY"                                  "$OUT/city_sf.glb"              city 32000 512
+          TREEB=$(find /tmp/work/tree -iname '*.blend' | head -n 1)
+          convert_one "$TREEB"                                   "$OUT/env_fir_tree.glb"         foliage 9000 512 /tmp/work/tree
+          GRASSF=$(find /tmp/work/grass -iname 'gras-long.fbx' | head -n 1)
+          convert_one "$GRASSF"                                  "$OUT/env_grass.glb"            foliage 3500 256 /tmp/work/grass
+
+          # 6. Props & Street Lights
+          convert_one /tmp/raw_assets/Light+Pack.blend           "$OUT/prop_light_pack.glb"      prop 7000 256
+          convert_one /tmp/raw_assets/fone+blend.blend           "$OUT/prop_phone.glb"           prop 5000 256
+          LAPTOPF=$(find /tmp/work/laptop -iname '*.fbx' | head -n 1)
+          convert_one "$LAPTOPF"                                 "$OUT/prop_laptop.glb"          prop 5000 512 /tmp/work/laptop
+          EXTRAF=$(find /tmp/work/extrabx -iname '*.fbx' | head -n 1)
+          convert_one "$EXTRAF"                                  "$OUT/prop_extra_fbx.glb"       prop 7000 256 /tmp/work/extrabx
+
+          echo "=== Generated GLB Asset Sizes ==="
+          ls -lh "$OUT"
+          du -sh "$OUT"
+          if [ -n "$FAILS" ]; then
+            echo "=== Failed Conversions:$FAILS ==="
+          fi
+          COUNT=$(ls -1 "$OUT"/*.glb 2>/dev/null | wc -l)
+          echo "Converted count: $COUNT"
+          [ "$COUNT" -ge 10 ]
+
+      - name: Commit converted GLB files back to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add public/assets/blender/*.glb
+          if git diff --cached --quiet; then
+            echo "No GLB changes to commit."
+            exit 0
+          fi
+          git commit -m "assets: convert all user .blend/.rar/.zip/.fbx via Blender 5.0.1"
+          git pull --rebase origin main
+          git push origin main
