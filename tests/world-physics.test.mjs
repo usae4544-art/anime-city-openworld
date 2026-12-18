@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import {
+  BLENDER_ENV_ASSETS,
   CITY_BUILDINGS,
   HEROES,
   LIGHTING_MODES,
@@ -10,6 +11,7 @@ import {
   STUNT_RAMPS,
   VEHICLES_CONFIG,
   WEAPONS,
+  WEAPON_ORDER,
 } from '../public/js/world-config.js';
 import {
   advanceMissionProgress,
@@ -20,16 +22,26 @@ import {
   segmentHitsCircleXZ,
 } from '../public/js/world-physics.js';
 
-test('all 13 heroes, Glock17 FBX, Anime Sedan GLB, and 3 lighting presets exist cleanly', () => {
-  assert.equal(HEROES.length, 13);
+test('all 20 heroes, 4 weapons, 5 vehicles, and all 18 Blender GLB assets exist cleanly', () => {
+  assert.equal(HEROES.length, 20);
   for (const h of HEROES) {
     const asset = h.modelUrl || h.fbxUrl;
     if (asset) {
       assert.ok(fs.existsSync(path.resolve('public', asset)), `Missing hero file ${asset}`);
     }
   }
-  assert.ok(fs.existsSync(path.resolve('public', VEHICLES_CONFIG.sedan.glbUrl)));
+  for (const vKey of ['sedan', 'corvette', 'sport', 'cascavel']) {
+    const v = VEHICLES_CONFIG[vKey];
+    assert.ok(v && v.glbUrl, `Missing vehicle glbUrl for ${vKey}`);
+    assert.ok(fs.existsSync(path.resolve('public', v.glbUrl)), `Missing vehicle file ${v.glbUrl}`);
+  }
+  assert.equal(WEAPON_ORDER.length, 4);
   assert.ok(fs.existsSync(path.resolve('public', WEAPONS.glock.fbxUrl)));
+  assert.ok(fs.existsSync(path.resolve('public', WEAPONS.ak47.glbUrl)));
+  assert.ok(fs.existsSync(path.resolve('public', WEAPONS.mp40.glbUrl)));
+  for (const [k, asset] of Object.entries(BLENDER_ENV_ASSETS)) {
+    assert.ok(fs.existsSync(path.resolve('public', asset)), `Missing Blender env file ${k}: ${asset}`);
+  }
   assert.ok(fs.existsSync(path.resolve('public/assets/props/drink_machine.obj')));
   assert.ok(LIGHTING_MODES.day && LIGHTING_MODES.sunset && LIGHTING_MODES.night);
 });

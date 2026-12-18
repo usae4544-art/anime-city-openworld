@@ -135,10 +135,11 @@ function attachSkinAttributes(geometry, H = 1.95) {
       b2 = x < 0 ? 7 : 9;
       w2 = armSide;
     } else {
-      // Torso (ny 0.49..0.77) + Arms outside shoulder width
+      // Torso (ny 0.49..0.77) + Arms outside shoulder width (handles both A-pose and wide T-pose)
       const armFactor = smoothstep(0.105 * H, 0.165 * H, absX) * (1 - smoothstep(0.74, 0.81, ny));
       const hipToSpine = smoothstep(0.49, 0.60, ny);
-      const elbowBlend = 1.0 - smoothstep(0.56, 0.65, ny);
+      const wideArm = smoothstep(0.21 * H, 0.29 * H, absX);
+      const elbowBlend = Math.max(1.0 - smoothstep(0.56, 0.65, ny), wideArm);
       const armIdx = x < 0 ? 7 : 9;
       const forearmIdx = x < 0 ? 8 : 10;
 
@@ -177,9 +178,17 @@ export function loadAutoRiggedHero(url, targetHeight = 1.95) {
         url,
         (gltf) => {
           gltf.scene.updateMatrixWorld(true);
-          const rawBox = new THREE.Box3().setFromObject(gltf.scene);
-          const size = rawBox.getSize(new THREE.Vector3());
+          let rawBox = new THREE.Box3().setFromObject(gltf.scene);
+          let size = rawBox.getSize(new THREE.Vector3());
+          // Auto-align models exported sideways (+X facing) so they face +Z
+          if (size.z > size.x * 1.35) {
+            gltf.scene.rotation.y = -Math.PI * 0.5;
+            gltf.scene.updateMatrixWorld(true);
+            rawBox = new THREE.Box3().setFromObject(gltf.scene);
+            size = rawBox.getSize(new THREE.Vector3());
+          }
           const scale = targetHeight / Math.max(size.y, 0.01);
+          const isTPose = size.x / Math.max(size.y, 0.01) > 0.54;
           const center = rawBox.getCenter(new THREE.Vector3());
 
           const normMat = new THREE.Matrix4()
@@ -196,7 +205,7 @@ export function loadAutoRiggedHero(url, targetHeight = 1.95) {
               parts.push({ geometry: geo, material: child.material });
             }
           });
-          resolve(parts);
+          resolve({ parts, isTPose });
         },
         undefined,
         (err) => {
@@ -208,16 +217,24 @@ export function loadAutoRiggedHero(url, targetHeight = 1.95) {
     cachedRawGlbs.set(url, prom);
   }
 
-  return cachedRawGlbs.get(url).then((parts) => {
+  return cachedRawGlbs.get(url).then(({ parts, isTPose }) => {
     const root = new THREE.Group();
     const { list, bones, weaponMount } = createHumanoidBones(targetHeight);
+    if (isTPose) {
+      weaponMount.position.set(0.21 * targetHeight, 0.08 * targetHeight, 0.03 * targetHeight);
+      weaponMount.rotation.z = 1.02;
+    }
     root.add(bones.hips);
     const skeleton = new THREE.Skeleton(list);
 
     for (const p of parts) {
-      const mat = Array.isArray(p.material)
-        ? p.material.map((m) => m.clone())
-        : p.material.clone();
+      const hasVCol = Boolean(p.geometry.attributes.color);
+      const cloneMat = (m) => {
+        const cm = m.clone();
+        if (hasVCol) cm.vertexColors = true;
+        return cm;
+      };
+      const mat = Array.isArray(p.material) ? p.material.map(cloneMat) : cloneMat(p.material);
       const sMesh = new THREE.SkinnedMesh(p.geometry, mat);
       sMesh.castShadow = true;
       sMesh.receiveShadow = true;
@@ -227,7 +244,7 @@ export function loadAutoRiggedHero(url, targetHeight = 1.95) {
     }
 
     root.updateMatrixWorld(true);
-    return { root, bones, skeleton, weaponMount, isRigged: true, height: targetHeight };
+    return { root, bones, skeleton, weaponMount, isRigged: true, isTPose, height: targetHeight };
   });
 }
 
@@ -463,11 +480,13 @@ export function updateCharacterPose(rigCtrl, state, dt) {
   b.thighR.rotation.x += (tThighR - b.thighR.rotation.x) * lerpK;
   b.shinR.rotation.x += (tShinR - b.shinR.rotation.x) * lerpK;
 
+  const armLZTarget = rigCtrl.isTPose ? 1.02 : -0.12;
+  const armRZTarget = rigCtrl.isTPose ? -1.02 : 0.12;
   b.armL.rotation.x += (tArmL - b.armL.rotation.x) * lerpK;
-  b.armL.rotation.z += (-0.12 - b.armL.rotation.z) * lerpK;
+  b.armL.rotation.z += (armLZTarget - b.armL.rotation.z) * lerpK;
   b.forearmL.rotation.x += (tForeL - b.forearmL.rotation.x) * lerpK;
 
   b.armR.rotation.x += (tArmR - b.armR.rotation.x) * lerpK;
-  b.armR.rotation.z += (0.12 - b.armR.rotation.z) * lerpK;
+  b.armR.rotation.z += (armRZTarget - b.armR.rotation.z) * lerpK;
   b.forearmR.rotation.x += (tForeR - b.forearmR.rotation.x) * lerpK;
 }

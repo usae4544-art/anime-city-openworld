@@ -3,18 +3,20 @@ import { FBXLoader } from '../vendor/three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFLoader } from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
 import { OBJLoader } from '../vendor/three/examples/jsm/loaders/OBJLoader.js';
 import {
+  BLENDER_ENV_ASSETS,
   CITY_BUILDINGS,
   STREET_LAMP_POSITIONS,
   STUNT_RAMPS,
   VEHICLES_CONFIG,
   VENDING_SPOTS,
+  WEAPONS,
   WORLD_RADIUS,
 } from './world-config.js';
 
 const cachedAssets = new Map();
 
-function loadGlbNormalized(url, targetLen) {
-  const key = `glb:${url}:${targetLen}`;
+function loadGlbNormalized(url, targetLen, scaleMode = 'xz') {
+  const key = `glb:${url}:${targetLen}:${scaleMode}`;
   if (!cachedAssets.has(key)) {
     const p = new Promise((res, rej) => {
       new GLTFLoader().load(
@@ -23,11 +25,14 @@ function loadGlbNormalized(url, targetLen) {
           const m = gltf.scene;
           const b = new THREE.Box3().setFromObject(m);
           const sz = b.getSize(new THREE.Vector3());
-          const s = targetLen / Math.max(sz.x, sz.z, 0.01);
+          let denom = Math.max(sz.x, sz.z, 0.01);
+          if (scaleMode === 'height') denom = Math.max(sz.y, 0.01);
+          else if (scaleMode === 'max') denom = Math.max(sz.x, sz.y, sz.z, 0.01);
+          const s = targetLen / denom;
           m.scale.setScalar(s);
           const sb = new THREE.Box3().setFromObject(m);
           const c = sb.getCenter(new THREE.Vector3());
-          m.position.set(-c.x, -sb.min.y, -c.z);
+          m.position.set(-c.x, scaleMode === 'max' ? -c.y : -sb.min.y, -c.z);
           res(m);
         },
         undefined,
@@ -433,6 +438,89 @@ export function buildOpenWorldCity(worldRoot) {
     () => {}
   );
 
+  // 9. Real Blender 5.0.1 Open-World Environment Integration (Fir Trees, Grass, LightPack, Laptop, Headphones, SF Skyline)
+  loadGlbNormalized(BLENDER_ENV_ASSETS.firTree, 8.6, 'height')
+    .then((treeTpl) => {
+      for (let i = 0; i < 24; i += 1) {
+        const ang = (i / 24) * Math.PI * 2 + 0.13;
+        const rad = 92 + (i % 3) * 4.5;
+        const tx = Math.cos(ang) * rad;
+        const tz = Math.sin(ang) * rad;
+        if (Math.abs(tx) < 11 || Math.abs(tz) < 11) continue;
+        const tClone = treeTpl.clone(true);
+        tClone.position.set(tx, 0, tz);
+        tClone.rotation.y = i * 1.1;
+        worldRoot.add(tClone);
+      }
+    })
+    .catch(() => {});
+
+  loadGlbNormalized(BLENDER_ENV_ASSETS.grass, 0.72, 'height')
+    .then((grassTpl) => {
+      for (let i = 0; i < 28; i += 1) {
+        const ang = (i / 28) * Math.PI * 2;
+        const rad = 84 + (i % 4) * 3.8;
+        const gx = Math.cos(ang) * rad;
+        const gz = Math.sin(ang) * rad;
+        if (Math.abs(gx) < 11 || Math.abs(gz) < 11) continue;
+        const gClone = grassTpl.clone(true);
+        gClone.position.set(gx, 0, gz);
+        gClone.rotation.y = i * 0.7;
+        worldRoot.add(gClone);
+      }
+    })
+    .catch(() => {});
+
+  loadGlbNormalized(BLENDER_ENV_ASSETS.lightPack, 5.2, 'height')
+    .then((lampTpl) => {
+      [[-11.5, -18.5], [11.5, -18.5], [-11.5, 18.5], [11.5, 18.5]].forEach(([lx, lz], idx) => {
+        const lp = lampTpl.clone(true);
+        lp.position.set(lx, 0, lz);
+        lp.rotation.y = idx % 2 === 0 ? 0 : Math.PI;
+        worldRoot.add(lp);
+      });
+    })
+    .catch(() => {});
+
+  // Cyber Plaza Lounge Pedestals showcasing Real Blender Dell Laptop & Headphones
+  const pedestalMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.35 });
+  const deskLeft = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.92, 1.0), pedestalMat);
+  deskLeft.position.set(-13.5, 0.46, -16.8);
+  worldRoot.add(deskLeft);
+  const deskRight = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.92, 1.0), pedestalMat);
+  deskRight.position.set(13.5, 0.46, -16.8);
+  worldRoot.add(deskRight);
+
+  loadGlbNormalized(BLENDER_ENV_ASSETS.laptop, 0.68, 'max')
+    .then((laptop) => {
+      laptop.position.set(-13.5, 1.08, -16.8);
+      laptop.rotation.y = Math.PI * 0.18;
+      worldRoot.add(laptop);
+    })
+    .catch(() => {});
+
+  loadGlbNormalized(BLENDER_ENV_ASSETS.phone, 0.72, 'height')
+    .then((headphones) => {
+      headphones.position.set(13.5, 0.96, -16.8);
+      headphones.rotation.y = -Math.PI * 0.25;
+      worldRoot.add(headphones);
+    })
+    .catch(() => {});
+
+  // Scenic San Francisco Coastal Skyline across Northern Harbor Horizon
+  loadGlbNormalized(BLENDER_ENV_ASSETS.citySf, 175, 'xz')
+    .then((sfCity) => {
+      sfCity.position.set(0, -0.4, -155);
+      sfCity.traverse((c) => {
+        if (c.isMesh) {
+          c.castShadow = false;
+          c.receiveShadow = true;
+        }
+      });
+      worldRoot.add(sfCity);
+    })
+    .catch(() => {});
+
   return { lampMats, lampPoolMats, windowMats, cloudMeshes };
 }
 
@@ -474,20 +562,26 @@ export function buildWeaponMesh(weaponId) {
     return holder;
   }
 
-  // Stylized AK-47 Rifle
-  const steelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.75, roughness: 0.3 });
-  const woodMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.65 });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.62), steelMat);
-  const stock = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.13, 0.28), woodMat);
-  stock.position.set(0, -0.02, -0.38);
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.025, 0.45, 8), steelMat);
-  barrel.rotation.x = Math.PI / 2;
-  barrel.position.set(0, 0.03, 0.45);
-  const mag = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.26, 0.11), steelMat);
-  mag.position.set(0, -0.15, 0.08);
-  mag.rotation.x = 0.25;
-  holder.add(body, stock, barrel, mag);
-  holder.rotation.x = Math.PI * 0.5;
+  if (weaponId === 'ak47' || weaponId === 'mp40') {
+    const wCfg = WEAPONS[weaponId];
+    const targetLen = weaponId === 'mp40' ? 0.64 : 0.80;
+    const tempBlock = new THREE.Mesh(
+      new THREE.BoxGeometry(0.07, 0.14, targetLen * 0.7),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.75, roughness: 0.35 })
+    );
+    holder.add(tempBlock);
+    if (wCfg?.glbUrl) {
+      loadGlbNormalized(wCfg.glbUrl, targetLen, 'max')
+        .then((gun) => {
+          holder.remove(tempBlock);
+          holder.add(gun);
+        })
+        .catch(() => {});
+    }
+    holder.rotation.x = Math.PI * 0.5;
+    return holder;
+  }
+
   return holder;
 }
 
@@ -522,14 +616,24 @@ export function buildVehicleVisual(veh) {
   let seatMount = new THREE.Group();
   seatMount.position.set(0, 0.72, 0.1);
 
-  if (veh.kind === 'sedan') {
-    const cfg = VEHICLES_CONFIG.sedan;
+  if (veh.kind === 'sedan' || veh.kind === 'corvette' || veh.kind === 'sport') {
+    const cfg = VEHICLES_CONFIG[veh.kind];
+    const bodyColors = {
+      sedan: 0x1e3a8a,
+      corvette: 0x1d4ed8,
+      sport: 0xb91c1c,
+    };
+    const neonColors = {
+      sedan: 0x38bdf8,
+      corvette: 0x60a5fa,
+      sport: 0xf87171,
+    };
     // Instant temporary silhouette while GLB resolves cleanly
     const tempBox = new THREE.Mesh(
-      new THREE.BoxGeometry(2.0, 1.1, 4.6),
-      new THREE.MeshStandardMaterial({ color: 0x1e3a8a, metalness: 0.6, roughness: 0.3 })
+      new THREE.BoxGeometry(2.0, 1.0, 4.5),
+      new THREE.MeshStandardMaterial({ color: bodyColors[veh.kind] || 0x1e3a8a, metalness: 0.7, roughness: 0.25 })
     );
-    tempBox.position.y = 0.65;
+    tempBox.position.y = 0.62;
     root.add(tempBox);
 
     loadGlbNormalized(cfg.glbUrl, cfg.targetLength)
@@ -540,14 +644,36 @@ export function buildVehicleVisual(veh) {
       .catch(() => {});
 
     const neonPad = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.4, 5.1),
-      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false })
+      new THREE.PlaneGeometry(2.35, 5.0),
+      new THREE.MeshBasicMaterial({
+        color: neonColors[veh.kind] || 0x38bdf8,
+        transparent: true,
+        opacity: 0.36,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
     );
     neonPad.rotation.x = -Math.PI / 2;
     neonPad.position.y = 0.04;
     root.add(neonPad);
     root.add(makeBeams(2.35));
-    seatMount.position.set(0, 0.62, 0.0);
+    seatMount.position.set(0, 0.58, 0.0);
+  } else if (veh.kind === 'cascavel') {
+    const cfg = VEHICLES_CONFIG.cascavel;
+    const armorMat = new THREE.MeshStandardMaterial({ color: 0x3f4d28, roughness: 0.55, metalness: 0.35 });
+    const tempHull = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.6, 5.0), armorMat);
+    tempHull.position.y = 0.9;
+    root.add(tempHull);
+
+    loadGlbNormalized(cfg.glbUrl, cfg.targetLength)
+      .then((tankMesh) => {
+        root.remove(tempHull);
+        root.add(tankMesh);
+      })
+      .catch(() => {});
+
+    root.add(makeBeams(2.55));
+    seatMount.position.set(0, 2.05, -0.1);
   } else if (veh.kind === 'tank') {
     const armorMat = new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.55, metalness: 0.42 });
     const darkArmor = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7, metalness: 0.5 });

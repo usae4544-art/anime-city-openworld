@@ -85,7 +85,7 @@ jobs:
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
           APK="${{ steps.meta.outputs.apk }}"
-          NOTES="Anime City Open World 3D ${TAG} — 13 Auto-Rigged Anime Characters, Modified Anime Sedan, Armored Panzer Tank + Cannon, Glock-17 & AK-47, Day/Sunset/Night Lights, & Public/Private Online Multiplayer!"
+          NOTES="Anime City Open World 3D ${TAG} — 20 Playable 3D Characters (13 Anime GLB/FBX + 7 Blender 5.0 Exported Heroes), Corvette C7 Stingray, Audi R8, EE-9 Cascavel & Panzer-X Armored Tanks, Glock-17 / AK-74 / MP-40 SMG, San Francisco Skyline, Douglas Fir Park & Online Multiplayer!"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
           else

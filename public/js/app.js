@@ -856,8 +856,9 @@ class AnimeOpenWorldApp {
     soundFx.playCarEnter();
     const light = LIGHTING_MODES[LIGHT_MODE_ORDER[this.lightingIdx]];
     this.three.headlightSpot.intensity = light.headlightIntensity;
-    this.showToast(v.kind === 'tank'
-      ? '🛡️ Driving Panzer-X Tank! Aim camera & FIRE!'
+    const isArmed = Boolean(VEHICLES_CONFIG[v.kind]?.cannonCooldown);
+    this.showToast(isArmed
+      ? `🛡️ Driving ${VEHICLES_CONFIG[v.kind].name}! Aim & FIRE!`
       : `🚗 Driving ${VEHICLES_CONFIG[v.kind].name}!`);
   }
 
@@ -880,20 +881,22 @@ class AnimeOpenWorldApp {
     if (this.drivingVehicleId) {
       const v = this.vehicles.find((x) => x.id === this.drivingVehicleId);
       if (!v) return;
-      if (v.kind === 'tank') {
+      const vCfg = VEHICLES_CONFIG[v.kind];
+      if (vCfg?.cannonCooldown) {
         if (v.cannonCd > 0) return;
-        v.cannonCd = VEHICLES_CONFIG.tank.cannonCooldown;
+        v.cannonCd = vCfg.cannonCooldown;
+        const barrelYaw = v.kind === 'tank' ? v.turretYaw : v.yaw;
         const barrelLen = 4.5;
-        const sx = v.x + Math.sin(v.turretYaw) * barrelLen;
-        const sz = v.z + Math.cos(v.turretYaw) * barrelLen;
-        const dx = Math.sin(v.turretYaw);
-        const dz = Math.cos(v.turretYaw);
-        this.spawnProjectileVisual(sx, v.y + 1.8, sz, dx, dz, true, true);
+        const sx = v.x + Math.sin(barrelYaw) * barrelLen;
+        const sz = v.z + Math.cos(barrelYaw) * barrelLen;
+        const dx = Math.sin(barrelYaw);
+        const dz = Math.cos(barrelYaw);
+        this.spawnProjectileVisual(sx, v.y + 1.85, sz, dx, dz, true, true, vCfg.cannonDamage);
         soundFx.playTankCannon();
         this.shakeTimer = 0.28;
         this.flashLightAt(sx, v.y + 2, sz, 0xf97316, 8);
         this.onMissionEvent('tank_shot');
-        this.onlineRelay?.send({ type: 'WORLD_SHOT', peerId: this.onlineRelay.selfId, x: sx, y: v.y + 1.8, z: sz, dx, dz, isTank: true });
+        this.onlineRelay?.send({ type: 'WORLD_SHOT', peerId: this.onlineRelay.selfId, x: sx, y: v.y + 1.85, z: sz, dx, dz, isTank: true });
       } else {
         soundFx.playHorn();
       }
@@ -934,7 +937,7 @@ class AnimeOpenWorldApp {
     this.flashTimer = 0.08;
   }
 
-  spawnProjectileVisual(x, y, z, dx, dz, isTank, isOwner) {
+  spawnProjectileVisual(x, y, z, dx, dz, isTank, isOwner, cannonDamageOverride = null) {
     const mesh = new THREE.Mesh(
       isTank ? new THREE.SphereGeometry(0.32, 8, 8) : new THREE.BoxGeometry(0.08, 0.08, 0.65),
       new THREE.MeshBasicMaterial({ color: isTank ? 0xf97316 : 0xfef08a })
@@ -954,7 +957,9 @@ class AnimeOpenWorldApp {
       vz: dz * spd,
       isTank,
       isOwner,
-      damage: isTank ? VEHICLES_CONFIG.tank.cannonDamage : WEAPONS[this.player.weaponId]?.damage || 30,
+      damage: isTank
+        ? cannonDamageOverride || VEHICLES_CONFIG.tank.cannonDamage
+        : WEAPONS[this.player.weaponId]?.damage || 30,
       life: isTank ? 2.4 : 0.75,
     });
   }
@@ -1341,7 +1346,7 @@ class AnimeOpenWorldApp {
         drvVeh.visual.seatMount.getWorldPosition(seatWorld);
         this.playerRig.root.position.copy(seatWorld);
         this.playerRig.root.rotation.y = drvVeh.kind === 'tank' ? drvVeh.turretYaw : drvVeh.yaw;
-        this.playerRig.root.scale.setScalar(drvVeh.kind === 'sedan' ? 0.001 : 0.92);
+        this.playerRig.root.scale.setScalar(VEHICLES_CONFIG[drvVeh.kind]?.cannonCooldown ? 0.92 : 0.001);
       } else {
         this.playerRig.root.position.set(p.x, p.y, p.z);
         this.playerRig.root.rotation.y = p.yaw;
@@ -1385,7 +1390,7 @@ class AnimeOpenWorldApp {
         rp.vehVisual.root.rotation.y = rp.yaw;
         if (rp.vehVisual.turretGrp) rp.vehVisual.turretGrp.rotation.y = rp.turretYaw - rp.yaw;
         rp.rig.root.position.set(rp.x, rp.y + 1.8, rp.z);
-        rp.rig.root.scale.setScalar(rp.vehicleKind === 'tank' ? 0.9 : 0.001);
+        rp.rig.root.scale.setScalar(VEHICLES_CONFIG[rp.vehicleKind]?.cannonCooldown ? 0.9 : 0.001);
       } else {
         rp.rig.root.position.set(rp.x, rp.y, rp.z);
         rp.rig.root.scale.setScalar(1);
@@ -1465,7 +1470,7 @@ class AnimeOpenWorldApp {
       this.btnDrive.classList.remove('hidden');
       this.btnDrive.textContent = '🚶 EXIT';
       this.btnJump.textContent = '📣 HORN';
-      this.btnFire.textContent = drv.kind === 'tank' ? '💥 FIRE' : '📣 HORN';
+      this.btnFire.textContent = VEHICLES_CONFIG[drv.kind]?.cannonCooldown ? '💥 FIRE' : '📣 HORN';
     } else {
       this.hudVehSpeed.classList.add('hidden');
       this.btnJump.textContent = '🦘 JUMP';
@@ -1499,7 +1504,7 @@ class AnimeOpenWorldApp {
 
     // Vehicles
     for (const v of this.vehicles) {
-      ctx.fillStyle = v.kind === 'tank' ? '#4ade80' : '#38bdf8';
+      ctx.fillStyle = VEHICLES_CONFIG[v.kind]?.cannonCooldown ? '#4ade80' : '#38bdf8';
       ctx.fillRect(r + v.x * sc - 2.5, r + v.z * sc - 2.5, 5, 5);
     }
     // Bots

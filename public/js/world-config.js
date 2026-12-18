@@ -119,7 +119,79 @@ export const HEROES = [
     speed: 9.7,
     maxHp: 120,
   },
+  {
+    id: 'boy2',
+    name: 'Street Boy 3D',
+    tag: 'Blender GLB',
+    icon: '🧢',
+    speed: 9.4,
+    maxHp: 125,
+    modelUrl: './assets/blender/hero_boy2.glb',
+  },
+  {
+    id: 'fantasy_girl',
+    name: 'Fantasy Emerald',
+    tag: 'Blender GLB',
+    icon: '🧝‍♀️',
+    speed: 9.5,
+    maxHp: 130,
+    modelUrl: './assets/blender/hero_fantasy_girl.glb',
+  },
+  {
+    id: 'futuristic_girl',
+    name: 'Cyber Future',
+    tag: 'Blender GLB',
+    icon: '🤖',
+    speed: 9.8,
+    maxHp: 130,
+    modelUrl: './assets/blender/hero_futuristic_girl.glb',
+  },
+  {
+    id: 'golden_dress',
+    name: 'Golden Royal',
+    tag: 'Blender GLB',
+    icon: '✨',
+    speed: 9.2,
+    maxHp: 135,
+    modelUrl: './assets/blender/hero_golden_dress.glb',
+  },
+  {
+    id: 'gothic_dress',
+    name: 'Gothic Rose',
+    tag: 'Blender GLB',
+    icon: '🥀',
+    speed: 9.3,
+    maxHp: 125,
+    modelUrl: './assets/blender/hero_gothic_dress.glb',
+  },
+  {
+    id: 'red_techwear',
+    name: 'Red Techwear',
+    tag: 'Blender GLB',
+    icon: '⚡',
+    speed: 9.9,
+    maxHp: 130,
+    modelUrl: './assets/blender/hero_red_techwear.glb',
+  },
+  {
+    id: 'white_wedding',
+    name: 'White Bride 3D',
+    tag: 'Blender GLB',
+    icon: '🤍',
+    speed: 9.1,
+    maxHp: 125,
+    modelUrl: './assets/blender/hero_white_wedding.glb',
+  },
 ];
+
+export const BLENDER_ENV_ASSETS = {
+  citySf: './assets/blender/city_sf.glb',
+  firTree: './assets/blender/env_fir_tree.glb',
+  grass: './assets/blender/env_grass.glb',
+  lightPack: './assets/blender/prop_light_pack.glb',
+  phone: './assets/blender/prop_phone.glb',
+  laptop: './assets/blender/prop_laptop.glb',
+};
 
 export const WEAPONS = {
   fist: {
@@ -146,7 +218,7 @@ export const WEAPONS = {
   },
   ak47: {
     id: 'ak47',
-    name: 'AK-47 Rifle',
+    name: 'AK-74 Rifle',
     icon: '💥',
     fireRate: 0.12,
     damage: 28,
@@ -154,10 +226,23 @@ export const WEAPONS = {
     speed: 92,
     spread: 0.055,
     projectile: true,
+    glbUrl: './assets/blender/wpn_ak74.glb',
+  },
+  mp40: {
+    id: 'mp40',
+    name: 'MP-40 SMG',
+    icon: '🔥',
+    fireRate: 0.095,
+    damage: 23,
+    range: 62,
+    speed: 88,
+    spread: 0.06,
+    projectile: true,
+    glbUrl: './assets/blender/wpn_mp40.glb',
   },
 };
 
-export const WEAPON_ORDER = ['fist', 'glock', 'ak47'];
+export const WEAPON_ORDER = ['fist', 'glock', 'ak47', 'mp40'];
 
 export const VEHICLES_CONFIG = {
   sedan: {
@@ -174,6 +259,20 @@ export const VEHICLES_CONFIG = {
     glbUrl: './assets/models/3d-modified-dark-blue-sedan-with-anime-decals.glb',
     targetLength: 4.9,
   },
+  corvette: {
+    kind: 'corvette',
+    name: 'Corvette C7 Stingray',
+    icon: '💙',
+    maxSpeed: 39,
+    reverseSpeed: 14,
+    accel: 29,
+    turnRate: 3.0,
+    radius: 2.05,
+    maxHp: 245,
+    seatOffset: { x: 0, y: 0.56, z: -0.1 },
+    glbUrl: './assets/blender/car_corvette_c7.glb',
+    targetLength: 4.7,
+  },
   tank: {
     kind: 'tank',
     name: 'Panzer-X Tank',
@@ -189,17 +288,36 @@ export const VEHICLES_CONFIG = {
     cannonBlastRadius: 8.5,
     seatOffset: { x: 0, y: 1.85, z: -0.2 },
   },
+  cascavel: {
+    kind: 'cascavel',
+    name: 'EE-9 Cascavel Tank',
+    icon: '🪖',
+    maxSpeed: 23,
+    reverseSpeed: 11,
+    accel: 16,
+    turnRate: 2.0,
+    radius: 2.65,
+    maxHp: 560,
+    cannonCooldown: 1.15,
+    cannonDamage: 105,
+    cannonBlastRadius: 7.5,
+    seatOffset: { x: 0, y: 2.05, z: -0.1 },
+    glbUrl: './assets/blender/car_tank_cascavel.glb',
+    targetLength: 5.2,
+  },
   sport: {
     kind: 'sport',
-    name: 'R8 Crimson',
+    name: 'Audi R8 Crimson',
     icon: '🏎️',
     maxSpeed: 37,
     reverseSpeed: 14,
     accel: 27,
     turnRate: 2.9,
     radius: 2.0,
-    maxHp: 220,
+    maxHp: 230,
     seatOffset: { x: 0, y: 0.58, z: -0.15 },
+    glbUrl: './assets/blender/car_audi_r8.glb',
+    targetLength: 4.65,
   },
 };
 
@@ -299,11 +417,12 @@ export const VENDING_SPOTS = [
 ];
 
 export const INITIAL_VEHICLES = [
-  { id: 'veh_sedan_1', kind: 'sedan', x: -7, z: 12, yaw: 0 },
+  { id: 'veh_corvette_1', kind: 'corvette', x: -7, z: 12, yaw: 0 },
   { id: 'veh_tank_1', kind: 'tank', x: 16, z: 18, yaw: -Math.PI * 0.75 },
   { id: 'veh_sport_1', kind: 'sport', x: 8, z: -10, yaw: Math.PI },
+  { id: 'veh_cascavel_1', kind: 'cascavel', x: 38, z: 38, yaw: -Math.PI * 0.5 },
   { id: 'veh_sedan_2', kind: 'sedan', x: -36, z: 4, yaw: Math.PI * 0.5 },
-  { id: 'veh_tank_2', kind: 'tank', x: 40, z: 42, yaw: Math.PI },
+  { id: 'veh_tank_2', kind: 'tank', x: -32, z: -36, yaw: Math.PI * 0.25 },
 ];
 
 export const STREET_LAMP_POSITIONS = [
